@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<!-- VERSION: v0.1.0 — 2026-12-20 — 머니 런 3D 프로토타입 (연구/오락용) -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>머니 런</title>
+<meta name="claude:search" content="머니 런은 브라우저에서 바로 하는 3D 돈가방 추격 파티 게임입니다. AI 3명과 함께 도시의 금고를 협동해서 털고, 진짜 하나와 가짜 셋이 섞인 돈가방을 들고 출구로 도망치거나 빼앗습니다. 경찰, 현상금 헌터, 자동차와 헬기, 아이템, 랜덤 이벤트와 조직 업그레이드가 있는 로우폴리 도시 액션 게임입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--green:#0b3d2c;--green2:#12553e;--ink:#f4f7f5;--muted:#b9c9c1;--red:#ff3b47;--gold:#ffd23f;--panel:rgba(8,28,21,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--green);color:var(--ink);font:16px/1.5 'Noto Sans KR',system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+.title{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:0}
+
+/* ---------- HUD */
+#hud{position:fixed;inset:0;pointer-events:none;transition:opacity .3s}
+#hud.dim{opacity:0}
+#top{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;background:var(--panel);padding:6px 18px 8px;border-radius:14px;min-width:260px}
+#timer{font-family:'Black Han Sans',sans-serif;font-size:30px;line-height:1}
+#timer.low{color:var(--red);animation:blink .5s infinite alternate}
+#phase{font-weight:900;font-size:15px}
+#phasesub{font-size:13px;color:var(--muted)}
+.kc{color:var(--gold);letter-spacing:2px}.kc i{color:#4b5f57;font-style:normal}
+.stars{color:var(--red);letter-spacing:1px}.stars i{color:#4b5f57;font-style:normal}
+#chips{display:flex;gap:6px;justify-content:center;margin-top:4px;flex-wrap:wrap}
+#chips span{font-size:12px;background:rgba(255,255,255,.12);padding:1px 8px;border-radius:99px}
+#chips .sp{background:var(--gold);color:#222}
+#scores{position:absolute;top:10px;left:10px;background:var(--panel);border-radius:12px;padding:6px 8px;width:250px}
+.sc{display:flex;align-items:center;gap:6px;font-size:13px;padding:2px 0}
+.sc i{width:10px;height:10px;border-radius:50%;flex:none}
+.sc .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc.me .n{font-weight:900}
+.sc .c{font-variant-numeric:tabular-nums;color:#a3f7bf;font-size:12px}
+.sc em{font-style:normal;font-size:11px;background:#5a4630;padding:0 5px;border-radius:4px}
+.sc em.w{background:var(--red)}.sc em.v{background:#2a5ba8}
+#mini{position:absolute;top:10px;right:10px;width:200px;height:200px;border-radius:12px;border:2px solid rgba(255,255,255,.25)}
+#feed{position:absolute;top:218px;right:10px;width:240px;display:flex;flex-direction:column;gap:4px}
+#feed div{background:var(--panel);border-left:4px solid;padding:3px 8px;font-size:13px;border-radius:6px;transition:opacity 1s;animation:slide .25s}
+#feed div.old{opacity:.35}
+#bottom{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:flex-end}
+.slot{width:76px;height:76px;border-radius:14px;background:var(--panel);border:3px solid var(--ic,#3a4a44);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:transform .15s}
+.slot .k{position:absolute;top:2px;left:7px;font-size:12px;color:var(--muted)}
+.slot .gl{font-family:'Black Han Sans',sans-serif;font-size:28px;line-height:1;color:var(--ic)}
+.slot .nm{font-size:12px;font-weight:700}
+.slot.spin{transform:scale(1.08)}
+.slot.got{animation:pop .4s}
+.cd{width:70px;height:70px;border-radius:50%;background:conic-gradient(var(--ic,#ffd23f) calc(var(--p,100)*1%),rgba(255,255,255,.1) 0);display:grid;place-items:center;position:relative}
+.cd::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#0d2a20}
+.cd span{position:relative;text-align:center;line-height:1.1}
+.cd .k{display:block;font-size:10px;color:var(--muted)}
+.cd .nm{font-size:11px;font-weight:700;white-space:nowrap}
+.cd.ready{box-shadow:0 0 14px var(--ic,#ffd23f)}
+#dodge{--ic:#7fd4ff}
+#prompt{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:4px 14px;border-radius:99px;font-weight:700;transition:opacity .2s;white-space:nowrap}
+#hint{position:absolute;top:128px;left:10px;width:250px;font-size:12px;line-height:1.45;color:var(--muted);background:var(--panel);padding:6px 10px;border-radius:10px;transition:opacity 1s}
+#hint.gone{opacity:0}
+#banner{position:absolute;top:24%;left:0;right:0;text-align:center;opacity:0;transform:scale(.8);transition:opacity .25s,transform .25s}
+#banner.show{opacity:1;transform:scale(1)}
+#banner .bt{font-family:'Black Han Sans',sans-serif;font-size:clamp(34px,7vw,64px);color:var(--c);text-shadow:0 4px 0 rgba(0,0,0,.45),0 0 30px rgba(0,0,0,.5);line-height:1.1}
+#banner .bs{font-weight:700;font-size:17px;text-shadow:0 2px 6px #000;margin-top:6px;padding:0 16px}
+#count{position:absolute;top:40%;left:0;right:0;text-align:center;font-family:'Black Han Sans',sans-serif;font-size:120px;color:var(--gold);text-shadow:0 6px 0 #6b4a00}
+#count.pop{animation:pop .5s}
+#roulette{position:absolute;top:16%;left:50%;transform:translate(-50%,-20px);background:#ffd23f;color:#1b1b1b;border-radius:16px;padding:8px 26px;text-align:center;opacity:0;transition:.2s}
+#roulette.show{opacity:1;transform:translate(-50%,0)}
+#roulette.land{background:#fff;box-shadow:0 0 0 6px var(--gold),0 0 40px var(--gold)}
+#roulette .rl{font-size:12px;font-weight:700}
+#roulette .rv{font-family:'Black Han Sans',sans-serif;font-size:32px;min-width:220px}
+#vig{position:absolute;inset:0;box-shadow:inset 0 0 160px 40px rgba(255,30,50,.9);opacity:0;transition:opacity .3s}
+#vig.black{box-shadow:inset 0 0 0 2000px rgba(0,0,10,.55)}
+#arrest{position:absolute;top:62%;left:50%;transform:translateX(-50%);width:220px;height:14px;background:rgba(0,0,0,.6);border-radius:9px;overflow:hidden;opacity:0;border:2px solid #4f7bff}
+#arrest i{display:block;height:100%;background:linear-gradient(90deg,#4f7bff,#ff3b47)}
+#arrest::after{content:'체포 중! 구르기/뇌물로 벗어나라';position:absolute;top:16px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;white-space:nowrap}
+#channel{position:absolute;top:50%;left:50%;width:120px;height:120px;transform:translate(-50%,-75%);border-radius:50%;background:conic-gradient(#2ecc71 calc(var(--p,0)*1%),rgba(0,0,0,.35) 0);opacity:0;-webkit-mask:radial-gradient(circle,transparent 52px,#000 53px);mask:radial-gradient(circle,transparent 52px,#000 53px)}
+#floats{position:absolute;inset:0;overflow:hidden}
+.float{position:absolute;left:0;top:0;font-weight:900;font-size:16px;text-shadow:0 2px 0 #000,0 0 6px #000;white-space:nowrap;will-change:transform}
+.float.big{font-family:'Black Han Sans',sans-serif;font-size:28px}
+#inds{position:absolute;inset:0}
+.ind{position:absolute;left:0;top:0;width:44px;height:44px;display:none}
+.ind i{position:absolute;inset:0;display:block}
+.ind i::before{content:'';position:absolute;right:0;top:12px;border:10px solid transparent;border-left:16px solid var(--c)}
+.ind span{position:absolute;top:44px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;color:var(--c);text-shadow:0 1px 2px #000;white-space:nowrap}
+
+/* ---------- 오버레이 공통 */
+.ov{position:fixed;inset:0;display:none;z-index:20}
+.ov.show{display:block}
+#lobby{background:linear-gradient(180deg,rgba(11,61,44,.86),rgba(6,32,23,.96));overflow:auto}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);padding-top:18px}}
+.hero h1{font-size:clamp(48px,9vw,96px);line-height:1;margin:0;color:var(--gold);text-shadow:0 6px 0 #6b4a00}
+.hero h1 b{color:var(--red);font-weight:400}
+.hero p{font-size:17px;max-width:60ch;color:var(--ink);margin:10px 0 18px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.steps div{background:rgba(0,0,0,.25);border-radius:12px;padding:10px;font-size:13px;color:var(--muted)}
+.steps b{display:block;color:var(--ink);font-size:15px}
+h2{font-size:18px;margin:16px 0 8px}
+#roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.role{text-align:left;background:rgba(0,0,0,.28);border:2px solid transparent;border-radius:12px;padding:10px 12px;min-height:44px}
+.role b{display:block;color:var(--rc);font-size:17px}
+.role span{font-size:13px;color:var(--muted)}
+.role.on{border-color:var(--rc);background:rgba(255,255,255,.08)}
+.go{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.big{background:var(--red);border:0;border-radius:14px;padding:14px 30px;font-family:'Black Han Sans',sans-serif;font-size:26px;box-shadow:0 5px 0 #a3121d;min-height:44px}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #a3121d}
+.ghost{background:transparent;border:2px solid var(--muted);border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700}
+.go label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.go input,select{background:rgba(0,0,0,.3);border:1px solid #4b6a5e;color:var(--ink);border-radius:8px;padding:8px;font-size:16px;width:130px}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:rgba(0,0,0,.28);border-radius:16px;padding:14px 16px}
+.bankrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#bank{font-family:'Black Han Sans',sans-serif;font-size:30px;color:#a3f7bf}
+#rank{font-size:13px;color:var(--muted)}
+#ups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.up{background:rgba(255,255,255,.05);border-radius:10px;padding:8px}
+.uh{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.up small{display:block;color:var(--muted);font-size:12px;line-height:1.3;margin:2px 0 6px;min-height:31px}
+.pips{display:flex;gap:2px}.pips i{width:8px;height:8px;border-radius:2px;background:#3a4a44}.pips i.on{background:var(--gold)}
+.up button{width:100%;background:#1f7a55;border:0;border-radius:8px;padding:6px;font-weight:700;font-size:13px;min-height:36px}
+.up button:disabled{background:#2a3a34;color:#6f857b;cursor:default}
+.odd{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:13px}
+.odd .bar{height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden}.odd .bar i{display:block;height:100%}
+.odd .pc{text-align:right;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:13px;color:var(--muted)}
+.keys b{color:var(--ink);white-space:nowrap}
+.note{font-size:12px;color:var(--muted);margin-top:14px}
+#results{background:rgba(5,20,15,.9)}
+.res{max-width:680px;margin:6vh auto;padding:20px}
+#rtitle{font-size:clamp(40px,8vw,72px);color:var(--gold);margin:0;line-height:1.05}
+#rsub{color:var(--muted)}
+.rr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 8.5em;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.rr.me{font-weight:900}
+.rr small{color:var(--muted);font-weight:400}
+.rb{height:14px;background:rgba(255,255,255,.08);border-radius:7px;overflow:hidden}.rb i{display:block;height:100%}
+.rv{text-align:right;font-variant-numeric:tabular-nums;color:#a3f7bf}
+#rstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+#rstats div{background:rgba(255,255,255,.06);border-radius:10px;padding:8px}
+#rstats small{display:block;color:var(--muted);font-size:12px}
+#rstats b{font-size:20px}
+#rbank{color:#a3f7bf;font-weight:700;margin-bottom:12px}
+@media(max-width:600px){#rstats{grid-template-columns:repeat(2,minmax(0,1fr))}.rr{grid-template-columns:minmax(0,1fr) 7.5em}.rr .rb{display:none}.steps{grid-template-columns:minmax(0,1fr)}}
+#pause,#help{background:rgba(0,0,0,.65);display:none;place-items:center}
+#pause.show,#help.show{display:grid}
+#pause .card,#help .card{max-width:520px;margin:20px;background:#0d2a20}
+#debug{position:fixed;left:10px;bottom:60px;width:min(760px,94vw);height:40vh;background:rgba(0,0,0,.85);z-index:15;display:none;flex-direction:column;border-radius:10px;padding:8px}
+#debug.show{display:flex}
+#dlog{flex:1;overflow:auto;margin:6px 0 0;font:11px/1.4 ui-monospace,monospace;color:#c8ffd9;white-space:pre-wrap}
+/* 터치 */
+#touch{display:none}
+#touch.show{display:block}
+#stick{position:fixed;left:24px;bottom:110px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);pointer-events:auto;touch-action:none;z-index:5}
+#stick i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5)}
+.tb{position:fixed;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);font-weight:900;pointer-events:auto;touch-action:none;z-index:5;font-size:14px}
+@keyframes pop{0%{transform:scale(1.6)}100%{transform:scale(1)}}
+@keyframes blink{to{opacity:.4}}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+@media(max-width:700px){#scores{width:180px;transform:scale(.85);transform-origin:top left}#mini{width:130px;height:130px}#feed{top:146px;width:180px}#feed div{font-size:11px}#top{min-width:0;top:auto;bottom:100px;padding:4px 10px}#hint{display:none}.slot{width:60px;height:60px}.cd{width:54px;height:54px}#bottom{bottom:8px}#prompt{bottom:186px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="hud" class="dim">
+  <div id="vig"></div>
+  <div id="floats"></div>
+  <div id="inds"></div>
+  <div id="scores"></div>
+  <div id="top"><div id="timer">5:00</div><div id="phase"></div><div id="phasesub"></div><div id="chips"></div></div>
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div id="feed"></div>
+  <div id="banner"></div>
+  <div id="count"></div>
+  <div id="roulette"><div class="rl"></div><div class="rv"></div></div>
+  <div id="arrest"><i></i></div>
+  <div id="channel"></div>
+  <div id="prompt"></div>
+  <div id="bottom">
+    <div class="cd" id="dodge"><span><span class="k">Space</span><span class="nm">구르기</span></span></div>
+    <div class="slot" id="slot0"></div>
+    <div class="slot" id="slot1"></div>
+    <div class="cd" id="abil"><span><span class="k">F</span><span class="nm">능력</span></span></div>
+  </div>
+  <div id="hint">WASD 이동 · J/클릭 펀치 · Space 구르기 · E 탑승 · F 능력 · 1/2 아이템 · G 가방 버리기 · H 도움말 · Esc 일시정지 · F3 로그</div>
+</div>
+
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <button class="tb" data-key="KeyJ" style="right:24px;bottom:120px;width:76px;height:76px">펀치</button>
+  <button class="tb" data-key="Space" style="right:110px;bottom:100px">구르기</button>
+  <button class="tb" data-key="KeyF" style="right:40px;bottom:206px">능력</button>
+  <button class="tb" data-key="KeyE" style="right:118px;bottom:176px">E</button>
+  <button class="tb" data-key="Digit1" style="right:190px;bottom:120px">1</button>
+  <button class="tb" data-key="Digit2" style="right:190px;bottom:190px">2</button>
+  <button class="tb" data-key="Escape" style="right:14px;top:220px;width:44px;height:44px">II</button>
+</div>
+
+<!-- 로비 -->
+<div id="lobby" class="ov show">
+  <div class="wrap">
+    <div class="hero">
+      <h1 class="title">머니 런<b>!</b></h1>
+      <p>넷이 힘을 합쳐 금고를 털면 가방 네 개가 쏟아진다. <b>진짜는 단 하나.</b> 누가 들었는지는 아무도 모른다. 몰래 출구로 튀거나, 때려서 돈을 털거나, 경찰에게 뺏긴 가방을 다시 노려라.</p>
+      <div class="steps">
+        <div><b>1막 · 협동</b>금고 12개 중 키카드 3장. 둘이 붙으면 2배 빨리 열린다</div>
+        <div><b>2막 · 배신</b>가방 4개 중 진짜 1개. 18초 동안 정체 불명</div>
+        <div><b>3막 · 추격</b>맞을 때마다 돈이 쏟아진다. 경찰·헌터도 가세</div>
+      </div>
+      <h2>역할 선택</h2>
+      <div id="roles"></div>
+      <div class="go">
+        <button class="big" id="startBtn">털러 가기</button>
+        <button class="ghost" id="watchBtn">AI 관전</button>
+        <label>시드 <input id="seed" inputmode="numeric" placeholder="랜덤"></label>
+      </div>
+      <p class="note">같은 시드를 넣으면 같은 도시·금고 배치로 다시 도전할 수 있다 (스트리머 챌린지용). 연구/오락용 프로토타입 · <span id="ver"></span></p>
+    </div>
+    <div class="side">
+      <div class="card">
+        <div class="bankrow"><h2 style="margin:0">조직 자금</h2><span id="rank"></span></div>
+        <div id="bank">0원</div>
+        <div id="ups"></div>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0">아이템 확률</h2>
+        <div id="odds"></div>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0">조작</h2>
+        <div class="keys">
+          <b>WASD / 방향키</b><span>이동 (차·헬기도 가고 싶은 방향으로)</span>
+          <b>J / 클릭</b><span>펀치 — 가방 주인을 때리면 돈다발이 튄다</span>
+          <b>Space</b><span>구르기 (무적) — 공격 순간 피하면 퍼펙트 슬로모션</span>
+          <b>E</b><span>차·헬기 타기/내리기</span>
+          <b>F · 1 · 2</b><span>역할 능력 · 아이템 칸 1, 2</span>
+          <b>G</b><span>들고 있는 가방 버리기 (가짜일 때, 혹은 블러핑)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 결과 -->
+<div id="results" class="ov">
+  <div class="res">
+    <h1 class="title" id="rtitle"></h1>
+    <div id="rsub"></div>
+    <div id="rrank" style="margin-top:14px"></div>
+    <div id="rstats"></div>
+    <div id="rbank"></div>
+    <div class="go">
+      <button class="big" id="againBtn">한 판 더</button>
+      <button class="ghost" id="lobbyBtn">조직 관리 (로비)</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="ov"><div class="card"><h2>일시정지</h2><p>Esc로 계속</p><div class="go"><button class="ghost" id="resumeBtn">계속</button><button class="ghost" id="quitBtn">로비로</button></div></div></div>
+<div id="help" class="ov"><div class="card">
+  <h2>핵심 규칙</h2>
+  <div class="keys">
+    <b>무게</b><span>가방이 꽉 차면 20% 느리다. 맞아서 돈이 빠질수록 빨라진다</span>
+    <b>KO</b><span>3.5초 안에 3대(브루저는 2대) 맞으면 가방이 통째로 떨어진다</span>
+    <b>경찰 체포</b><span>가방 압수 → 호송차가 경찰서로. 호송차를 3대 때리면 가방이 튀어나온다. 도착하면 5초 뒤 랜덤 위치에 공수</span>
+    <b>헌터</b><span>테이저로 가방을 떨구고 가로채 은신처로 간다. 2대 때리면 떨군다. 도착하면 돈이 가장 적은 사람 근처로 "의적 배달"</span>
+    <b>탈출</b><span>진짜 가방을 들고 초록 원 안에서 2초 버티면 승리. 차·헬기로는 근처까지만 — 마지막은 걸어서. 출구엔 경찰 2명이 지킨다. 출구는 정체 공개 순간에 정해지고 10초 뒤에 열린다</span>
+  </div>
+  <div class="go"><button class="ghost" id="helpClose">닫기 (H)</button></div>
+</div></div>
+<div id="debug"><div>로그 레벨 <select id="loglv"><option>DEBUG</option><option selected>INFO</option><option>WARN</option></select> · F3로 닫기</div><pre id="dlog"></pre></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/world.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  try {
+    MR.meta.load();
+    MR.gfx.init($('view'));
+    MR.bindMouse($('view'));
+    MR.ui.initTouch();
+    $('ver').textContent = MR.VERSION;
+    $('startBtn').onclick = () => MR.ui.start(false);
+    $('watchBtn').onclick = () => MR.ui.start(true);
+    $('againBtn').onclick = () => MR.ui.start(!!MR.G.spectate);
+    $('lobbyBtn').onclick = () => { MR.ui.showLobby(); MR.ui.attract(); };
+    $('resumeBtn').onclick = () => MR.ui.togglePause();
+    $('quitBtn').onclick = () => { MR.paused = false; $('pause').classList.remove('show'); MR.ui.showLobby(); MR.ui.attract(); };
+    $('helpClose').onclick = () => MR.ui.toggleHelp();
+    $('loglv').onchange = (e) => MR.log.setLevel(e.target.value);
+    MR.ui.showLobby();
+    MR.ui.attract();
+  } catch (err) {
+    console.error('[BOOT] [t=0.00s] err=' + err.message);
+    document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#0b3d2c;padding:20px;text-align:center"><div><h2>시작하지 못했습니다</h2><p>' + String(err.message).replace(/[<>&]/g, '') + '</p><p>WebGL을 지원하는 브라우저에서 열어 주세요.</p></div></div>');
+  }
+}
+</script>
+</body>
+</html>
