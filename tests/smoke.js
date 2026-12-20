@@ -1,3 +1,4 @@
+// VERSION: v0.2.0 — 털이 단계 지표(열린 방, 경보 사유, 레이저 감전, 가짜 줍기) 출력
 // 헤드리스 스모크 테스트: 페이지 로드 → 여러 시드로 전체 라운드를 고정 dt 시뮬레이션 → 오류/결과 보고
 // 실행: node tests/smoke.js [라운드수]
 const { chromium } = require('playwright');
@@ -25,8 +26,8 @@ const path = require('path');
     r.ms = Date.now() - t0;
     r.seed = seed;
     results.push(r);
-    console.log(JSON.stringify({ seed, t: r.t, phases: r.phaseTimes, reveal: r.revealT, phase: r.phase, winner: r.winner, keycards: r.keycards, bag: r.bag, cops: r.cops, hunters: r.hunters,
-      hits: r.stats.hits, ko: r.stats.ko, arrests: r.stats.arrests, vans: r.stats.vansBusted, airdrops: r.stats.airdrops, perfect: r.stats.perfect,
+    console.log(JSON.stringify({ seed, t: r.t, phases: r.phaseTimes, reveal: r.revealT, phase: r.phase, winner: r.winner, rooms: r.roomsOpened, alert: r.alertReason, bag: r.bag, cops: r.cops, hunters: r.hunters,
+      hits: r.stats.hits, ko: r.stats.ko, arrests: r.stats.arrests, vans: r.stats.vansBusted, airdrops: r.stats.airdrops, perfect: r.stats.perfect, zaps: r.stats.zaps, fakePicks: r.stats.fakePicks, pickups: r.stats.bagPickups,
       events: r.stats.events.join('/'), cash: r.cash.join(' '), sim_ms: r.ms }));
   }
   // 재현성: 같은 시드를 다시 돌려 결과가 같은지 확인

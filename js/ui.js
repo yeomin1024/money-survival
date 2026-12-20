@@ -1,4 +1,5 @@
-// VERSION: v0.1.0 — 2026-12-20 — 최초 프로토타입: 로비(역할·조직 업그레이드·확률표), HUD, 미니맵, 배너/룰렛, 결과, 디버그 로그
+// VERSION: v0.2.0 — 2026-12-20 — 털이 단계 HUD(열린 방 수, 미션 진행/은닉 카운트다운), 720m 맵용 로컬 미니맵(240m 창), 금고/키카드 UI 제거
+// v0.1.0 — 최초 프로토타입: 로비(역할·조직 업그레이드·확률표), HUD, 미니맵, 배너/룰렛, 결과, 디버그 로그
 (function (MR) {
   'use strict';
   const U = (MR.ui = {});
@@ -212,13 +213,15 @@
   function renderTop(G) {
     let phase = '', sub = '';
     if (G.phase === 'intro') phase = '준비';
-    else if (G.phase === 'search') {
-      phase = G.vaultReady ? '금고로!' : '1막 · 협동 수색';
-      sub = '키카드 ' + '<b class="kc">' + '■'.repeat(G.keycards) + '<i>' + '■'.repeat(Math.max(0, MR.CFG.KEYCARDS - G.keycards)) + '</i></b>';
+    else if (G.phase === 'heist') {
+      phase = '1막 · 협동 털이';
+      const left = Math.max(0, Math.ceil(MR.CFG.HEIST_LIMIT - G.phaseT));
+      sub = '열린 방 <b class="kc">' + '■'.repeat(G.roomsOpened) + '<i>' + '■'.repeat(Math.max(0, 6 - G.roomsOpened)) + '</i></b>' +
+        (G.allOpen ? ' · 모든 문 개방' : ' · 경비 다운까지 ' + left + '초') + ' · 가방 4개 중 진짜 1';
     } else if (G.phase === 'bags') {
-      phase = G.revealed ? '3막 · 추격' : '2막 · 눈치 게임 ' + Math.max(0, Math.ceil(MR.CFG.REVEAL_DELAY - (G.t - G.bagsT))) + '초';
-      sub = (G.revealed ? '<span class="stars">' + '★'.repeat(G.heat) + '<i>' + '★'.repeat(5 - G.heat) + '</i></span> ' : '') +
-        (G.real ? '가방 ' + MR.won(G.real.value) : '') + (G.exit ? ' · 출구 ' + esc(G.exit.name) + (G.t < G.exitOpenT ? ' <b class="kc">개방까지 ' + Math.ceil(G.exitOpenT - G.t) + '초</b>' : '') : ' · 출구: 정체 공개 때 결정');
+      phase = '2막 · 추격';
+      sub = '<span class="stars">' + '★'.repeat(G.heat) + '<i>' + '★'.repeat(5 - G.heat) + '</i></span> ' +
+        (G.real ? '가방 ' + MR.won(G.real.value) : '') + (G.exit ? ' · 출구 ' + esc(G.exit.name) + (G.t < G.exitOpenT ? ' <b class="kc">개방까지 ' + Math.ceil(G.exitOpenT - G.t) + '초</b>' : '') : '');
     } else phase = '종료';
     $('phase').innerHTML = esc(phase);
     $('phasesub').innerHTML = sub;
@@ -257,48 +260,73 @@
     else {
       const v = G.cars.find(c => !c.dead && !c.police && !c.driver && MR.dist(c.pos, h.pos) < 3.6);
       if (v) t = 'E ' + (v.kind === 'heli' ? '헬기' : '차') + ' 탑승';
-      const s = G.phase === 'search' && G.safes.find(x => !x.opened && MR.dist(x.pos, h.pos) < 1.9);
-      if (s) t = '금고 해제 중 ' + Math.floor(s.progress * 100) + '%' + (s.coop ? ' (협동 x2)' : '');
-      if (h.bag && !h.bag.real && G.phase === 'bags') t = (t ? t + ' · ' : '') + 'G 가짜 가방 버리기';
+      const mh = G.missionHint;
+      if (mh) t = mh.text;
+      if (h.bag && !h.bag.real) t = (t ? t + ' · ' : '') + 'G 가짜 가방 버리기';
       if (h.bag && h.bag.real && G.exit && MR.dist(h.pos, G.exit) < MR.CFG.EXIT_RADIUS) t = '탈출 중… 맞거나 기절하면 처음부터';
     }
     if (G.spectate) t = 'AI가 "나"를 조종하는 관전 모드';
     $('prompt').textContent = t;
     $('prompt').style.opacity = t ? 1 : 0;
+    $('prompt').classList.toggle('warn', !!(G.missionHint && G.missionHint.warn && !G.spectate));
   }
 
   // ---------------------------------------------------------------- 미니맵
+  // v0.2.0: 720m 맵 → 포커스 주변 240m 창만 보여줌. 정적 배경(바닥+건물)은 2048 캔버스에 한 번만 그려 두고 잘라 씀.
+  const MM_VIEW = 240;
   function renderMinimap(G) {
-    const cv = $('mini');
+    const cv = $('mini'), M = MR.CFG.MAP;
     if (!mm.ctx || mm.world !== G.world) {
       mm.ctx = cv.getContext('2d'); mm.world = G.world;
-      const bg = document.createElement('canvas'); bg.width = bg.height = 200;
+      const SZ = G.world.groundCanvas.width, k = SZ / (2 * M);
+      const bg = document.createElement('canvas'); bg.width = bg.height = SZ;
       const g = bg.getContext('2d');
-      g.drawImage(G.world.groundCanvas, 0, 0, 200, 200);
+      g.drawImage(G.world.groundCanvas, 0, 0);
       g.fillStyle = 'rgba(30,34,40,0.9)';
-      const s = 200 / (2 * MR.CFG.MAP);
-      for (const b of G.world.boxes) if (!b.tree) g.fillRect((b.x0 + MR.CFG.MAP) * s, (b.z0 + MR.CFG.MAP) * s, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s);
+      for (const b of G.world.boxes) if (!b.tree && !b.door) g.fillRect((b.x0 + M) * k, (b.z0 + M) * k, Math.max(1, (b.x1 - b.x0) * k), Math.max(1, (b.z1 - b.z0) * k));
       const sp = G.world.specials;
-      const label = (p, txt, col) => { g.fillStyle = col; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.fillText(txt, (p.x + MR.CFG.MAP) * s, (p.z + MR.CFG.MAP) * s); };
-      label(sp.bank, '은행', '#ffd23f'); label(sp.police, '경찰서', '#7fb2ff'); label(sp.hideout, '은신처', '#ff9a3c');
-      if (sp.helipad) label(sp.helipad, 'H', '#ffffff');
-      mm.bg = bg;
+      const label = (p, txt, col) => { g.fillStyle = col; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(txt, (p.x + M) * k, (p.z + M) * k); };
+      label({ x: 0, z: G.world.heist.bz + 14 }, '그랜드 은행', '#ffd23f'); label(sp.police, '경찰서', '#7fb2ff'); label(sp.hideout, '은신처', '#ff9a3c');
+      for (const hp of G.world.helipads) label(hp, 'H', '#ffffff');
+      mm.bg = bg; mm.k = k;
     }
-    const g = mm.ctx, s = 200 / (2 * MR.CFG.MAP), P = (p) => [(p.x + MR.CFG.MAP) * s, (p.z + MR.CFG.MAP) * s];
-    g.drawImage(mm.bg, 0, 0);
-    const dot = (p, r, col, ring) => { const [x, y] = P(p); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); if (ring) { g.lineWidth = 2; g.strokeStyle = ring; g.stroke(); } };
-    if (G.phase === 'search') for (const sf of G.safes) if (!sf.opened) dot(sf.pos, 3, sf.scanned && sf.content.type === 'keycard' ? '#ffd23f' : '#c0c6cc');
+    const g = mm.ctx, fp = G.focus.vehicle ? G.focus.vehicle.pos : G.focus.pos;
+    const V = MM_VIEW * (G.focus.vehicle ? 1.5 : 1), s = 200 / V;
+    const ox = fp.x - V / 2, oz = fp.z - V / 2;
+    g.fillStyle = '#2a3b2a'; g.fillRect(0, 0, 200, 200);
+    g.drawImage(mm.bg, (ox + M) * mm.k, (oz + M) * mm.k, V * mm.k, V * mm.k, 0, 0, 200, 200);
+    const P = (p) => [(p.x - ox) * s, (p.z - oz) * s];
+    // 화면 밖 중요 표시는 가장자리에 고정
+    const dot = (p, r, col, ring, clamp) => {
+      let [x, y] = P(p);
+      if (clamp) { x = Math.max(r + 2, Math.min(198 - r, x)); y = Math.max(r + 2, Math.min(198 - r, y)); }
+      else if (x < -5 || y < -5 || x > 205 || y > 205) return;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); if (ring) { g.lineWidth = 2; g.strokeStyle = ring; g.stroke(); }
+    };
+    // 닫힌 방 문 + 미션 위치
+    g.fillStyle = '#9aa0a6';
+    for (const m of G.missions) {
+      const d = m.room.doorBox;
+      if (!d.open) { const [x, y] = P({ x: d.x0, z: d.z0 }); g.fillRect(x, y, Math.max(2, (d.x1 - d.x0) * s), Math.max(2, (d.z1 - d.z0) * s)); }
+    }
+    if (G.phase === 'heist') for (const m of G.missions) if (!m.done) {
+      const col = m.type === 'terminal' ? '#22d3ee' : m.type === 'plates' ? '#f4c430' : '#ff4757';
+      if (m.type === 'plates') { dot(m.pA, 2.5, col); dot(m.pB, 2.5, col); } else dot(m.type === 'terminal' ? m.p : m.btn, 2.5, col);
+    }
     for (const b of G.boxes) if (b.alive) dot(b.pos, b.gold ? 4 : 2, b.gold ? '#ffd23f' : '#ff3d7f');
-    if (G.exit) { dot(G.exit, 6 + Math.sin(G.t * 5), 'rgba(46,204,113,0.5)', '#2ecc71'); }
     for (const v of G.cars) if (!v.dead) dot(v.pos, 2.5, v.police ? '#4f7bff' : v.kind === 'heli' ? '#9fd' : '#ddd');
     for (const c of G.cops) dot(c.pos, 2.2, '#4f7bff');
     for (const hn of G.hunters) dot(hn.pos, 2.6, '#ff9a3c');
     for (const v of G.vans) dot(v.pos, 4, '#ffffff', '#4f7bff');
-    for (const a of G.airdrops) dot(a.pos, 5, '#ffd23f', '#fff');
     for (const m of G.markers) dot(m, 4, 'rgba(255,210,63,0.6)');
     for (const b of G.bags) if (b.state === 'loose' && !(G.revealed && b === G.real)) dot(b.pos, 3, '#8e5a2b', '#ffd23f');
     for (const a of G.agents) dot(a.vehicle ? a.vehicle.pos : a.pos, a === G.human ? 4.5 : 3.5, a.color, a === G.human ? '#fff' : null);
-    if (G.beacon) dot(G.beacon, 5 + Math.sin(G.t * 8) * 1.5, G.beacon.live ? 'rgba(255,34,68,0.8)' : 'rgba(255,34,68,0.3)', '#fff');
+    if (G.exit) dot(G.exit, 6 + Math.sin(G.t * 5), 'rgba(46,204,113,0.6)', '#2ecc71', true);
+    for (const a of G.airdrops) dot(a.pos, 5, '#ffd23f', '#fff', true);
+    if (G.beacon) dot(G.beacon, 5 + Math.sin(G.t * 8) * 1.5, G.beacon.live ? 'rgba(255,34,68,0.8)' : 'rgba(255,34,68,0.3)', '#fff', true);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 186, 200, 14);
+    g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.textAlign = 'left';
+    g.fillText(Math.round(V) + 'm · 전체 ' + 2 * M + 'm', 4, 196);
   }
 
   // ---------------------------------------------------------------- 화면 밖 표시
@@ -325,7 +353,6 @@
     indicator('bag', G.beacon || { x: 0, z: 0 }, '#ff2244', G.beacon && G.beacon.live ? '가방' : '마지막 위치', !!G.beacon && !(G.human.bag && G.human.bag.real));
     const mk = G.airdrops[0] ? G.airdrops[0].pos : G.markers[0];
     indicator('drop', mk || { x: 0, z: 0 }, '#ffd23f', G.airdrops[0] ? '공수' : '이벤트', !!mk);
-    indicator('vault', MR.G.world.specials.bank, '#ffd23f', '금고', G.phase === 'search' && G.vaultReady);
   }
 
   // ---------------------------------------------------------------- 터치 조작

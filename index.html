@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<!-- VERSION: v0.1.0 — 2026-12-20 — 머니 런 3D 프로토타입 (연구/오락용) -->
+<!-- VERSION: v0.2.0 — 2026-12-20 — 건물 미션 털이 · 진짜1+가짜3 가방(본인만 진위 확인) · 건물 탈출 시 경보 · 가방 분할 없음 · 720m 맵 (연구/오락용) -->
+<!-- v0.1.0 — 머니 런 3D 프로토타입 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>머니 런</title>
-<meta name="claude:search" content="머니 런은 브라우저에서 바로 하는 3D 돈가방 추격 파티 게임입니다. AI 3명과 함께 도시의 금고를 협동해서 털고, 진짜 하나와 가짜 셋이 섞인 돈가방을 들고 출구로 도망치거나 빼앗습니다. 경찰, 현상금 헌터, 자동차와 헬기, 아이템, 랜덤 이벤트와 조직 업그레이드가 있는 로우폴리 도시 액션 게임입니다.">
+<meta name="claude:search" content="머니 런은 브라우저에서 바로 하는 3D 돈가방 추격 파티 게임입니다. AI 3명과 함께 은행 건물 안에서 미션을 협동해 풀고, 진짜 하나와 가짜 셋이 섞인 돈가방 중 진짜를 몰래 들고 넓은 도시의 출구로 도망치거나 빼앗습니다. 경찰, 현상금 헌터, 자동차와 헬기, 아이템, 랜덤 이벤트와 조직 업그레이드가 있는 로우폴리 도시 액션 게임입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap">
 <style>
@@ -58,6 +59,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .cd.ready{box-shadow:0 0 14px var(--ic,#ffd23f)}
 #dodge{--ic:#7fd4ff}
 #prompt{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:4px 14px;border-radius:99px;font-weight:700;transition:opacity .2s;white-space:nowrap}
+#prompt.warn{background:rgba(160,20,40,.8);color:#fff}
 #hint{position:absolute;top:128px;left:10px;width:250px;font-size:12px;line-height:1.45;color:var(--muted);background:var(--panel);padding:6px 10px;border-radius:10px;transition:opacity 1s}
 #hint.gone{opacity:0}
 #banner{position:absolute;top:24%;left:0;right:0;text-align:center;opacity:0;transform:scale(.8);transition:opacity .25s,transform .25s}
@@ -204,11 +206,11 @@ h2{font-size:18px;margin:16px 0 8px}
   <div class="wrap">
     <div class="hero">
       <h1 class="title">머니 런<b>!</b></h1>
-      <p>넷이 힘을 합쳐 금고를 털면 가방 네 개가 쏟아진다. <b>진짜는 단 하나.</b> 누가 들었는지는 아무도 모른다. 몰래 출구로 튀거나, 때려서 돈을 털거나, 경찰에게 뺏긴 가방을 다시 노려라.</p>
+      <p>넷이 은행 건물 안에서 레이저·발판·해킹 미션을 함께 풀어 방 문을 연다. 가방은 네 개, <b>진짜는 단 하나.</b> 주운 사람만 진위를 안다. 몰래 건물을 빠져나가는 순간 경보가 울리고, 그때부터 넓은 도시 전체가 추격전이다.</p>
       <div class="steps">
-        <div><b>1막 · 협동</b>금고 12개 중 키카드 3장. 둘이 붙으면 2배 빨리 열린다</div>
-        <div><b>2막 · 배신</b>가방 4개 중 진짜 1개. 18초 동안 정체 불명</div>
-        <div><b>3막 · 추격</b>맞을 때마다 돈이 쏟아진다. 경찰·헌터도 가세</div>
+        <div><b>1막 · 협동 털이</b>방 6개, 미션 3종. 발판은 둘이 동시에, 레이저는 타이밍, 해킹은 여럿이 붙으면 빨라진다</div>
+        <div><b>눈치 게임</b>가방 4개 중 진짜 1개. 주운 본인만 안다. 들고 있는 사람은 다 똑같아 보인다</div>
+        <div><b>2막 · 추격</b>진짜가 건물을 나가면 전원 경보. 가방은 쪼개지지 않는다 — 3대 때려 통째로 뺏어라</div>
       </div>
       <h2>역할 선택</h2>
       <div id="roles"></div>
@@ -217,7 +219,7 @@ h2{font-size:18px;margin:16px 0 8px}
         <button class="ghost" id="watchBtn">AI 관전</button>
         <label>시드 <input id="seed" inputmode="numeric" placeholder="랜덤"></label>
       </div>
-      <p class="note">같은 시드를 넣으면 같은 도시·금고 배치로 다시 도전할 수 있다 (스트리머 챌린지용). 연구/오락용 프로토타입 · <span id="ver"></span></p>
+      <p class="note">같은 시드를 넣으면 같은 도시·방 배치로 다시 도전할 수 있다 (스트리머 챌린지용). 연구/오락용 프로토타입 · <span id="ver"></span></p>
     </div>
     <div class="side">
       <div class="card">
@@ -263,11 +265,14 @@ h2{font-size:18px;margin:16px 0 8px}
 <div id="help" class="ov"><div class="card">
   <h2>핵심 규칙</h2>
   <div class="keys">
-    <b>무게</b><span>가방이 꽉 차면 20% 느리다. 맞아서 돈이 빠질수록 빨라진다</span>
+    <b>털이</b><span>방 문은 미션으로 열린다. 단말기(해커 2배, 여럿이면 더 빠름) · 발판 2개 동시에 3초 · 레이저 통로 끝 버튼(레이저에 닿으면 경보+경찰, 구르기 중엔 무적). 150초가 지나면 남은 문이 다 열린다</span>
+    <b>가방</b><span>진짜 1개 + 가짜 3개, 겉모습·무게·맞을 때 반응 모두 같다. 주운 사람만 진위를 안다. 해커 스캔(F)은 본인에게만 진위를 보여준다</span>
+    <b>경보</b><span>진짜 가방이 건물 밖으로 나가는 순간(또는 건물 안에서 45초 숨기면) 전원에게 위치·범인이 공개되고 출구가 정해진다</span>
+    <b>무게</b><span>가방을 들면 22% 느리다. 가방은 하나뿐이고 쪼개지지 않는다</span>
     <b>KO</b><span>3.5초 안에 3대(브루저는 2대) 맞으면 가방이 통째로 떨어진다</span>
     <b>경찰 체포</b><span>가방 압수 → 호송차가 경찰서로. 호송차를 3대 때리면 가방이 튀어나온다. 도착하면 5초 뒤 랜덤 위치에 공수</span>
     <b>헌터</b><span>테이저로 가방을 떨구고 가로채 은신처로 간다. 2대 때리면 떨군다. 도착하면 돈이 가장 적은 사람 근처로 "의적 배달"</span>
-    <b>탈출</b><span>진짜 가방을 들고 초록 원 안에서 2초 버티면 승리. 차·헬기로는 근처까지만 — 마지막은 걸어서. 출구엔 경찰 2명이 지킨다. 출구는 정체 공개 순간에 정해지고 10초 뒤에 열린다</span>
+    <b>탈출</b><span>진짜 가방을 들고 초록 원 안에서 2초 버티면 승리. 차·헬기로는 근처까지만 — 마지막은 걸어서. 출구엔 경찰 2명이 지킨다. 출구는 경보 순간에 정해지고 10초 뒤에 열린다. 맵이 넓으니 차·헬기를 노려라</span>
   </div>
   <div class="go"><button class="ghost" id="helpClose">닫기 (H)</button></div>
 </div></div>

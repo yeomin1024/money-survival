@@ -1,4 +1,5 @@
-// VERSION: v0.1.0 — 2026-12-20 — 최초 프로토타입: 렌더러, 메시 팩토리, 파티클, 떠오르는 글자, 효과음
+// VERSION: v0.2.0 — 2026-12-20 — 건물 미션 메시(단말기/발판/레이저/버튼), 넓은 맵용 안개·카메라 far
+// v0.1.0 — 최초 프로토타입: 렌더러, 메시 팩토리, 파티클, 떠오르는 글자, 효과음
 (function (MR) {
   'use strict';
   const X = (MR.gfx = {});
@@ -12,7 +13,7 @@
     r.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(r.domElement);
     X.renderer = r;
-    X.camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.5, 800);
+    X.camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.5, 1200);
     window.addEventListener('resize', () => {
       r.setSize(container.clientWidth, container.clientHeight);
       X.camera.aspect = container.clientWidth / container.clientHeight;
@@ -23,7 +24,7 @@
   X.newScene = function (night) {
     const s = new THREE.Scene();
     s.background = new THREE.Color(night ? 0x0b1026 : 0x8fc6ea);
-    s.fog = new THREE.Fog(s.background, 120, 260);
+    s.fog = new THREE.Fog(s.background, 140, 320);
     const hemi = new THREE.HemisphereLight(night ? 0x5a6aa0 : 0xdfefff, night ? 0x1a1a22 : 0x4a5a3a, night ? 0.45 : 1.0);
     s.add(hemi);
     const sun = new THREE.DirectionalLight(night ? 0x9fb3ff : 0xfff1d6, night ? 0.6 : 2.0);
@@ -210,6 +211,36 @@
     const b = new THREE.Mesh(GEO.safe, MAT.safe); b.position.y = 0.65; b.castShadow = true;
     const d = new THREE.Mesh(GEO.dial, MAT.gold); d.rotation.x = Math.PI / 2; d.position.set(0, 0.75, 0.68);
     g.add(b, d); g.userData.box = b;
+    X.scene.add(g);
+    return g;
+  };
+  // ---- v0.2.0 건물 미션 오브젝트
+  X.makeTerminal = function () {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 0.8), X.mat(0x3d4450)); base.position.y = 0.55; base.castShadow = true;
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.08), new THREE.MeshStandardMaterial({ color: 0x0b3d2e, emissive: 0x22d3ee, emissiveIntensity: 0.5 }));
+    scr.position.set(0, 1.5, 0); scr.rotation.x = -0.3;
+    g.add(base, scr); g.userData.screen = scr;
+    X.scene.add(g);
+    return g;
+  };
+  X.makePlate = function () {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.16, 20), new THREE.MeshStandardMaterial({ color: 0xf4c430, emissive: 0x3a2a00, metalness: 0.4, roughness: 0.4 }));
+    m.position.y = 0.08; m.receiveShadow = true;
+    X.scene.add(m);
+    return m;
+  };
+  X.makeLaser = function (len) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.9 }));
+    X.scene.add(m);
+    return m;
+  };
+  X.makeButton = function () {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.12, 16), X.mat(0x2f3542)); post.position.y = 0.06;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xff4757, emissive: 0x550000 }));
+    cap.position.y = 0.2;
+    g.add(post, cap); g.userData.cap = cap;
     X.scene.add(g);
     return g;
   };
